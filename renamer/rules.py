@@ -48,7 +48,10 @@ def transform_name(
                 result = re.sub(pattern, "", result, flags=flags)
             elif action == "replace":
                 pattern = find if use_regex else re.escape(find)
-                result = re.sub(pattern, replacement, result, flags=flags)
+                if use_regex:
+                    result = re.sub(pattern, replacement, result, flags=flags)
+                else:
+                    result = re.sub(pattern, lambda _match: replacement, result, flags=flags)
             else:
                 raise ValueError(f"Unknown rule action at position {index + 1}: {action}")
         except re.error as exc:
