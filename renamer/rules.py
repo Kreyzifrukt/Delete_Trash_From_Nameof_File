@@ -65,7 +65,21 @@ def transform_name(
     if result in {".", ".."}:
         raise ValueError(f"Rules would produce an invalid name from: {name}")
 
-    return result + suffix
+    final_name = result + suffix
+    invalid_characters = set('<>:"/\\\\|?*')
+    if any(character in invalid_characters or ord(character) < 32 for character in final_name):
+        raise ValueError(f"Name contains characters that Windows does not allow: {final_name}")
+
+    reserved_names = {
+        "CON", "PRN", "AUX", "NUL",
+        *(f"COM{number}" for number in range(1, 10)),
+        *(f"LPT{number}" for number in range(1, 10)),
+    }
+    device_name = final_name.split(".", 1)[0].upper()
+    if device_name in reserved_names:
+        raise ValueError(f"Name is reserved by Windows: {final_name}")
+
+    return final_name
 
 
 def validate_rules(rules: list[dict[str, Any]]) -> None:
