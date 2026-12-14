@@ -40,9 +40,10 @@ class PreviewTests(unittest.TestCase):
     def test_preview_detects_duplicate_targets(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            (root / "one-old.txt").write_text("1")
-            (root / "two-old.txt").write_text("2")
-            preview = build_preview(root, [{"action": "remove", "find": "-old"}], recursive=False)
+            (root / "one-song.txt").write_text("1")
+            (root / "two-song.txt").write_text("2")
+            rules = [{"action": "remove", "find": r"^(one-|two-)", "regex": True}]
+            preview = build_preview(root, rules, recursive=False)
             self.assertEqual(len(preview), 2)
             self.assertTrue(all(item.status == "conflict" for item in preview))
 
@@ -52,7 +53,7 @@ class PreviewTests(unittest.TestCase):
             nested = root / "folder"
             nested.mkdir()
             (nested / "old.txt").write_text("x")
-            self.assertEqual(build_preview(root, [{"action": "remove", "find": "old"}], recursive=False), [])
+            self.assertEqual(build_preview(root, [{"action": "remove", "find": "old"}], recursive=False, include_directories=False), [])
 
 
 class OperationTests(unittest.TestCase):
