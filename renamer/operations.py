@@ -41,6 +41,17 @@ def _group_by_parent(changes: list[tuple[Path, Path]]) -> list[list[tuple[Path, 
         groups.setdefault(source.parent, []).append((source, target))
     return [groups[parent] for parent in sorted(groups, key=lambda path: len(path.parts), reverse=True)]
 
+def _final_target_path(target: Path, directory_moves: list[tuple[Path, Path]]) -> Path:
+    """Translate a target through every renamed ancestor directory."""
+    result = target
+    for old_directory, new_directory in sorted(
+        directory_moves, key=lambda move: len(move[0].parts), reverse=True
+    ):
+        if old_directory in result.parents:
+            result = new_directory / result.relative_to(old_directory)
+    return result
+
+
 def apply_batch(items: list[RenameItem], journal_path: Path) -> list[tuple[str, str]]:
     """Apply a validated preview and append successful changes to the journal."""
     if any(item.status != "ready" for item in items):
@@ -65,12 +76,28 @@ def apply_batch(items: list[RenameItem], journal_path: Path) -> list[tuple[str, 
             raise
         raise RenameError(f"Rename batch failed: {exc}") from exc
     if completed:
+        directory_moves = [
+            (source, target) for source, target in changes if source.is_dir()
+        ]
+        journal_changes = [
+            [str(source), str(_final_target_path(target, directory_moves))]
+            for source, target in completed
+        ]
         journal_path.parent.mkdir(parents=True, exist_ok=True)
         journal = _read_journal(journal_path)
-        journal.append({"timestamp": datetime.now(timezone.utc).isoformat(),
-                        "changes": [[str(old), str(new)] for old, new in completed]})
-        journal_path.write_text(json.dumps(journal, ensure_ascii=False, indent=2), encoding="utf-8")
-    return [(str(old), str(new)) for old, new in completed]
+        journal.append({
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+            "changes": journal_changes,
+        })
+        journal_path.write_text(
+            json.dumps(journal, ensure_ascii=False, indent=2), encoding="utf-8"
+        )
+    return [
+        (str(source), str(_final_target_path(target, [
+            (old, new) for old, new in changes if old.is_dir()
+        ])))
+        for source, target in completed
+    ]
 
 def undo_last_batch(journal_path: Path) -> int:
     """Undo the latest batch only if every renamed path still matches the journal."""
