@@ -34,12 +34,19 @@ def _run_two_phase(changes: list[tuple[Path, Path]], label: str) -> list[tuple[P
         raise RenameError(f"{label.title()} failed; rollback was attempted: {exc}") from exc
     return completed
 
-def _group_by_parent(changes: list[tuple[Path, Path]]) -> list[list[tuple[Path, Path]]]:
-    """Process sibling groups deepest-first so child paths move before parents."""
+def _group_by_parent(
+    changes: list[tuple[Path, Path]], *, deepest_first: bool = True
+) -> list[list[tuple[Path, Path]]]:
+    """Group siblings; choose order based on whether parent paths are moving."""
     groups: dict[Path, list[tuple[Path, Path]]] = {}
     for source, target in changes:
         groups.setdefault(source.parent, []).append((source, target))
-    return [groups[parent] for parent in sorted(groups, key=lambda path: len(path.parts), reverse=True)]
+    return [
+        groups[parent]
+        for parent in sorted(
+            groups, key=lambda path: len(path.parts), reverse=deepest_first
+        )
+    ]
 
 def _final_target_path(target: Path, directory_moves: list[tuple[Path, Path]]) -> Path:
     """Translate a target through every renamed ancestor directory."""
@@ -111,7 +118,8 @@ def undo_last_batch(journal_path: Path) -> int:
             raise RenameError(f"Cannot undo: original name is now occupied: {original}")
     completed = []
     try:
-        for group in _group_by_parent(changes):
+        # Restore containing directories first, then move their children back inside.
+        for group in _group_by_parent(changes, deepest_first=False):
             completed.extend(_run_two_phase(group, "undo"))
     except Exception as exc:
         for current, original in reversed(completed):
