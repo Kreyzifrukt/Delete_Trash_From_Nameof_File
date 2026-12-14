@@ -77,7 +77,7 @@ def apply_batch(items: list[RenameItem], journal_path: Path) -> list[tuple[str, 
         raise RenameError(f"Rename batch failed: {exc}") from exc
     if completed:
         directory_moves = [
-            (source, target) for source, target in changes if source.is_dir()
+            (item.source, item.target) for item in items if item.is_directory
         ]
         journal_changes = [
             [str(source), str(_final_target_path(target, directory_moves))]
@@ -93,9 +93,7 @@ def apply_batch(items: list[RenameItem], journal_path: Path) -> list[tuple[str, 
             json.dumps(journal, ensure_ascii=False, indent=2), encoding="utf-8"
         )
     return [
-        (str(source), str(_final_target_path(target, [
-            (old, new) for old, new in changes if old.is_dir()
-        ])))
+        (str(source), str(_final_target_path(target, directory_moves)))
         for source, target in completed
     ]
 
