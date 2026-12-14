@@ -72,9 +72,10 @@ class OperationTests(unittest.TestCase):
     def test_apply_refuses_conflicts(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            (root / "one-old.txt").write_text("1")
-            (root / "two-old.txt").write_text("2")
-            preview = build_preview(root, [{"action": "remove", "find": "-old"}], recursive=False)
+            (root / "one-song.txt").write_text("1")
+            (root / "two-song.txt").write_text("2")
+            rules = [{"action": "remove", "find": r"^(one-|two-)", "regex": True}]
+            preview = build_preview(root, rules, recursive=False)
             with self.assertRaises(RenameError):
                 apply_batch(preview, root / "history.json")
 
