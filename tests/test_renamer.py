@@ -31,6 +31,14 @@ class RuleTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             transform_name("name.txt", [{"action": "remove", "find": "name"}])
 
+    def test_windows_invalid_filename_characters_are_rejected(self):
+        with self.assertRaises(ValueError):
+            transform_name("safe.txt", [{"action": "replace", "find": "safe", "replace": "bad/name"}])
+
+    def test_windows_reserved_device_names_are_rejected(self):
+        with self.assertRaises(ValueError):
+            transform_name("file.txt", [{"action": "replace", "find": "file", "replace": "CON"}])
+
     def test_invalid_regex_is_rejected(self):
         with self.assertRaises(ValueError):
             validate_rules([{"action": "remove", "find": "[", "regex": True}])
