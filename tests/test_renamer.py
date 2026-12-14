@@ -19,6 +19,10 @@ class RuleTests(unittest.TestCase):
         rules = [{"action": "replace", "find": "my", "replace": "New"}]
         self.assertEqual(transform_name("MY file.TXT", rules), "New file.TXT")
 
+    def test_literal_replacement_keeps_backslashes(self):
+        rules = [{"action": "replace", "find": "old", "replace": r"\\1"}]
+        self.assertEqual(transform_name("old.txt", rules), r"\\1.txt")
+
     def test_regex_rule(self):
         rules = [{"action": "remove", "find": r"\s*\(\d{4}\)", "regex": True}]
         self.assertEqual(transform_name("Song (2024).mp3", rules), "Song.mp3")
