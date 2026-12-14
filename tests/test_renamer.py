@@ -1,9 +1,7 @@
 """Automated tests for name rules, preview validation and filesystem operations."""
-
 import tempfile
 import unittest
 from pathlib import Path
-
 from renamer.operations import RenameError, apply_batch, undo_last_batch
 from renamer.rules import transform_name, validate_rules
 from renamer.scanner import build_preview
@@ -11,25 +9,19 @@ from renamer.scanner import build_preview
 
 class RuleTests(unittest.TestCase):
     def test_removes_text_and_preserves_extension(self):
-        self.assertEqual(
-            transform_name("Track - Song (Example.ru).mp3", [
-                {"action": "remove", "find": "Track - "},
-                {"action": "remove", "find": " (Example.ru)"},
-            ]),
-            "Song.mp3",
-        )
+        rules = [
+            {"action": "remove", "find": "Track - "},
+            {"action": "remove", "find": " (Example.ru)"},
+        ]
+        self.assertEqual(transform_name("Track - Song (Example.ru).mp3", rules), "Song.mp3")
 
     def test_replaces_text_case_insensitively(self):
-        self.assertEqual(
-            transform_name("MY file.TXT", [{"action": "replace", "find": "my", "replace": "New"}]),
-            "New file.TXT",
-        )
+        rules = [{"action": "replace", "find": "my", "replace": "New"}]
+        self.assertEqual(transform_name("MY file.TXT", rules), "New file.TXT")
 
     def test_regex_rule(self):
-        self.assertEqual(
-            transform_name("Song (2024).mp3", [{"action": "remove", "find": r"\\s*\\(\\d{4}\\)", "regex": True}]),
-            "Song.mp3",
-        )
+        rules = [{"action": "remove", "find": r"\s*\(\d{4}\)", "regex": True}]
+        self.assertEqual(transform_name("Song (2024).mp3", rules), "Song.mp3")
 
     def test_empty_result_is_rejected(self):
         with self.assertRaises(ValueError):
@@ -63,12 +55,12 @@ class OperationTests(unittest.TestCase):
     def test_apply_and_undo_batch(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            source = root / "old.txt"
+            source = root / "old-file.txt"
             source.write_text("keep contents")
-            preview = build_preview(root, [{"action": "remove", "find": "old"}], recursive=False)
+            preview = build_preview(root, [{"action": "remove", "find": "old-"}], recursive=False)
             journal = root / "history.json"
             self.assertEqual(len(apply_batch(preview, journal)), 1)
-            self.assertTrue((root / ".txt").exists())
+            self.assertTrue((root / "file.txt").exists())
             self.assertEqual(undo_last_batch(journal), 1)
             self.assertEqual(source.read_text(), "keep contents")
 
@@ -91,6 +83,8 @@ class OperationTests(unittest.TestCase):
             preview = build_preview(root, rules, recursive=True)
             apply_batch(preview, root / "history.json")
             self.assertTrue((root / "folder" / "file.txt").exists())
+            self.assertEqual(undo_last_batch(root / "history.json"), 2)
+            self.assertTrue((nested / "old-file.txt").exists())
 
 
 if __name__ == "__main__":
