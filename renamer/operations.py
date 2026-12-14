@@ -110,20 +110,22 @@ def undo_last_batch(journal_path: Path) -> int:
     if not journal:
         raise RenameError("There is no operation to undo")
     changes = [(Path(new), Path(old)) for old, new in journal[-1]["changes"]]
+    current_paths = {current for current, _ in changes}
+    # Validate against the paths as they exist before any parent directory moves.
+    for current, original in changes:
+        if not current.exists():
+            raise RenameError(f"Cannot undo: renamed path is missing: {current}")
+        if original.exists() and original not in current_paths:
+            raise RenameError(f"Cannot undo: original name is now occupied: {original}")
+
     directory_moves = [
         (current, original) for current, original in changes if current.is_dir()
     ]
-    # Moving a parent directory changes the current paths of all its descendants.
+    # Parent directories are restored first; descendants then live at these remapped paths.
     changes = [
         (_final_target_path(current, directory_moves), original)
         for current, original in changes
     ]
-    source_set = {source for source, _ in changes}
-    for current, original in changes:
-        if not current.exists():
-            raise RenameError(f"Cannot undo: renamed path is missing: {current}")
-        if original.exists() and original not in source_set:
-            raise RenameError(f"Cannot undo: original name is now occupied: {original}")
     completed = []
     try:
         # Restore containing directories first, then move their children back inside.
