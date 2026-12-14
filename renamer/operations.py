@@ -110,6 +110,14 @@ def undo_last_batch(journal_path: Path) -> int:
     if not journal:
         raise RenameError("There is no operation to undo")
     changes = [(Path(new), Path(old)) for old, new in journal[-1]["changes"]]
+    directory_moves = [
+        (current, original) for current, original in changes if current.is_dir()
+    ]
+    # Moving a parent directory changes the current paths of all its descendants.
+    changes = [
+        (_final_target_path(current, directory_moves), original)
+        for current, original in changes
+    ]
     source_set = {source for source, _ in changes}
     for current, original in changes:
         if not current.exists():
