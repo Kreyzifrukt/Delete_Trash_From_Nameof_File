@@ -99,6 +99,9 @@ class MainWindow(QMainWindow):
         layout.addWidget(self.preview_table, 1)
         self.setCentralWidget(central)
         self._add_rule()
+        self.rules_table.cellChanged.connect(self._invalidate_preview)
+        for option in (self.recursive, self.include_files, self.include_dirs, self.keep_extension):
+            option.toggled.connect(self._invalidate_preview)
 
     def _choose_folder(self) -> None:
         selected = QFileDialog.getExistingDirectory(self, "Виберіть папку")
@@ -122,11 +125,16 @@ class MainWindow(QMainWindow):
         case.setToolTip("Враховувати великі та малі літери")
         self.rules_table.setCellWidget(row, 3, regex)
         self.rules_table.setCellWidget(row, 4, case)
+        action.currentIndexChanged.connect(self._invalidate_preview)
+        regex.toggled.connect(self._invalidate_preview)
+        case.toggled.connect(self._invalidate_preview)
+        self._invalidate_preview()
 
     def _remove_rule(self) -> None:
         row = self.rules_table.currentRow()
         if row >= 0:
             self.rules_table.removeRow(row)
+            self._invalidate_preview()
 
     def _read_rules(self) -> list[dict]:
         rules = []
@@ -240,6 +248,12 @@ class MainWindow(QMainWindow):
         self.preview.clear()
         self.preview_table.setRowCount(0)
         self.apply_button.setEnabled(False)
+
+    def _invalidate_preview(self, *_args) -> None:
+        """Discard an outdated preview whenever its inputs change."""
+        if self.preview:
+            self._clear_preview()
+            self.status_label.setText("Налаштування змінено. Побудуйте перегляд ще раз.")
 
     def _show_error(self, message: str) -> None:
         QMessageBox.critical(self, "Помилка", message)
